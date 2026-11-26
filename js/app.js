@@ -1,5 +1,5 @@
 // 起動:設定値(firebase-config.js は index.html が先に読む)→ store の初期化 → 各モジュールの init →
-// 上部バー・タブバー・追加ボタン → ゲート/起動画面 → タブ復元 → 共有メニューからの登録
+// 上部バー・タブバー・追加ボタン → ゲート → ログインしていないときの注意 → 起動の完了 → タブ復元 → 共有メニューからの登録
 import { store } from './store.js';
 import * as ui from './ui.js';
 import * as recipes from './recipes.js';
@@ -109,19 +109,47 @@ $('#gateLocal').addEventListener('click', () => {
   hideGate();
 });
 
-/* ---------------- 起動画面(タップでホームへ。表示の判定は index.html の先頭で済ませてある) ---------------- */
-const intro = $('#intro');
-function dismissIntro() {
-  if (intro.hidden || intro.classList.contains('out')) return;
-  try { sessionStorage.setItem('rb2:intro', '1'); } catch { /* 保存できなくても進む */ }
-  intro.classList.add('out');
-  setTimeout(() => { intro.hidden = true; }, 520);
+/* ---------------- ログインせずに使っているときの注意(「あとで」を押したら3日間は出さない) ---------------- */
+const LOCAL_NOTE_DAYS = 3;
+const localNote = $('#localNote');
+const localNoteError = $('#localNoteError');
+function renderLocalNote() {
+  localNote.hidden = !(store.hasCloud && store.loaded && store.mode === 'local' && Date.now() >= store.prefs.get('localNoteUntil', 0));
 }
-intro.addEventListener('click', dismissIntro);
-intro.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dismissIntro(); }
+['loaded', 'sync', 'auth'].forEach((e) => store.on(e, renderLocalNote));
+renderLocalNote();
+$('#localNoteLater').addEventListener('click', () => {
+  store.prefs.set('localNoteUntil', Date.now() + LOCAL_NOTE_DAYS * 864e5);
+  renderLocalNote();
 });
-if (!intro.hidden) intro.focus({ preventScroll: true });
+$('#localNoteSignIn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'ログインしています…';
+  localNoteError.hidden = true;
+  try {
+    await store.signIn(); // ログインできたら、この端末のレシピは自分のボックスへ移される(store の migrateLocal)
+  } catch (err) {
+    localNoteError.textContent = store.signInErrorText(err);
+    localNoteError.hidden = false;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
+
+/* ---------------- 起動の完了(起動画面のタップと起動時のエラー表示は index.html の起動の見張りが受け持つ) ---------------- */
+// レシピかログイン画面が出たら完了。それより前のエラーだけを画面に出す
+const bootOk = () => { if (window.RB2_BOOT) window.RB2_BOOT.ok(); };
+store.on('loaded', bootOk);
+store.on('gate', bootOk);
+
+// 保存データを、端末の空き容量が少ないときでもブラウザに消されにくくする
+// (認めるかどうかはブラウザが決める。Chrome はホーム画面に追加したアプリなら認め、確認の画面は出ない)
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persisted().then((yes) => yes || navigator.storage.persist()).catch(() => { /* 使えなくても動作は続ける */ });
+}
 
 /* ---------------- タブの復元(履歴の土台はレシピ画面) ---------------- */
 ui.initTabs(store.prefs.get('tab', 'recipes'));

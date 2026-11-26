@@ -98,7 +98,11 @@ export function emitter() {
       const s = map.get(ev);
       if (!s) return;
       [...s].forEach((fn) => {
-        try { fn(...args); } catch (e) { console.error(`[${ev}]`, e); }
+        try { fn(...args); } catch (e) {
+          console.error(`[${ev}]`, e);
+          // 起動中のエラーは画面にも出す(index.html の起動の見張り。起動が終わったあとは何もしない)
+          if (typeof window !== 'undefined' && window.RB2_BOOT) window.RB2_BOOT.error(e, ev);
+        }
       });
     },
   };

@@ -463,3 +463,10 @@
 }
 .ai-status b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ai-status .ai-note { display: block; font-size: 11px; color: var(--ink-3); }
+
+/* ---------- ログインせずに使っているときの注意(ホームのいちばん上。注意色の面) ---------- */
+.local-note { margin: 6px 0 14px; padding: 14px 16px 12px; border-radius: var(--r-card); background: var(--attention-tint); animation: rise .5s var(--ease) both; }
+.local-note h2 { font-size: 16px; color: var(--attention-ink); }
+.local-note p { margin-top: 4px; font-size: 14px; color: var(--ink); }
+.local-note .gate-error { margin-top: 8px; }
+.local-note-btns { display: flex; align-items: center; gap: 16px; margin-top: 12px; }

@@ -64,7 +64,10 @@ v1 にある機能は**すべて**入れる。ここに無い機能を足さな�
 - 書き分け(たまご/卵、玉葱/玉ねぎ、ぎゅうにゅう/牛乳 …)は同じ食材として扱う
 
 ### E. ホーム・起動
-- **起動画面**:アプリを起動したときだけ(`sessionStorage`)。アイコン・「レシピボックス」・キャッチコピー「お気に入りの味を、ひとつの場所に。」・「タップしてはじめる」。共有メニューから開いたときは出さない
+- **起動画面**:アプリを起動したときだけ(`sessionStorage`)。アイコン・「レシピボックス」・キャッチコピー「お気に入りの味を、ひとつの場所に。」・「タップしてはじめる」。共有メニューから開いたときは出さない。タップの受け付けは index.html の「起動の見張り」が本体より先に持つ(本体の初期化で失敗しても先へ進める)
+- **起動の見張り**(index.html 内):起動が終わる(`RB2_BOOT.ok()`、レシピかゲートが出たとき)前にエラーが出たら、内容と「読み込み直す」「最新の版を読み込み直す」(rb2- のキャッシュと Service Worker だけ消す。データには触らない)を画面の下に出す。20秒たっても終わらないときも知らせる
+- **ログインしていないときの注意**:クラウドがあるのにこの端末だけに保存しているとき、ホームのいちばん上に「この端末だけに保存されています」と Google ログインのボタン。「あとで」で3日間出さない(`rb2:localNoteUntil`)
+- **保存データの保護**:起動時に `navigator.storage.persist()` を頼む(空き容量が少ないときにブラウザに消されにくくする)
 - **今日の献立**:ホームのいちばん上。献立があれば料理の一覧(押すと献立の人数でレシピを開く)、なければ「まだ決まっていません → 献立を決める」の1行
 
 ### F. 設定(右上の ≡)
@@ -265,7 +268,7 @@ service cloud.firestore {
 
 ```
 recipe-box-2/
-├─ index.html             骨組み(上部バー・3つのタブの mount・タブバー・追加ボタン・起動画面・ゲート・toast・timers・pip の置き場)
+├─ index.html             骨組み(起動の見張り・上部バー・3つのタブの mount・タブバー・追加ボタン・起動画面・ゲート・toast・timers・pip の置き場)
 ├─ firebase-config.js     window.RB2_FIREBASE_CONFIG(v1 と同じ値)/ window.RB2_YOUTUBE_API_KEY
 ├─ manifest.webmanifest   id "/Recipe-Box-2/"、name "レシピボックス2"、short_name "レシピ2"、share_target(action "./index.html")
 ├─ sw.js                  オフライン
@@ -279,7 +282,7 @@ recipe-box-2/
 │   ├─ settings.css       設定の一覧・各項目・ゴミ箱
 │   └─ sharing.css        ボックス切り替え・招待・参加・メンバー
 ├─ js/
-│   ├─ app.js             起動:設定読み込み → 各モジュールの init → ゲート/起動画面 → タブ復元
+│   ├─ app.js             起動:設定読み込み → 各モジュールの init → ゲート → ログインしていないときの注意 → 起動の完了 → タブ復元
 │   ├─ store.js           データ層。IndexedDB / Firestore の切り替え、ボックス、同期状態、イベント
 │   ├─ cloud.js           Firebase SDK(10.12.2、gstatic の ES modules)の薄い層。ログイン、購読、書き込み、招待・参加
 │   ├─ ui.js              overlay(ページ・シート)の開閉と履歴連動、toast(「元に戻す」)、メニュー、FLIP、タブ切り替え
@@ -306,7 +309,7 @@ recipe-box-2/
 ```
 
 ### 6.2 モジュールのきまり
-- すべて ES modules(`<script type="module" src="js/app.js">`)。`window` にはグローバルを置かない(`RB2_*` の設定値だけ例外)
+- すべて ES modules(`<script type="module" src="js/app.js">`)。`window` にはグローバルを置かない(`RB2_*` の設定値と、起動の見張りの `RB2_BOOT` だけ例外)
 - 機能モジュールは `export function init()` を持ち、`app.js` が決まった順に呼ぶ。自分の画面(ページ・シート)は `ui` の API で**自分で作る**。`index.html` には mount 先(`#view-recipes` `#view-plan` `#view-shop` `#today` `#timers` `#pip`)だけがあり、**機能モジュールは `index.html` と `base.css` と基盤の js を編集しない**(必要なら結合担当に申し送る)
 - データは `store` を通す。`store.on('recipes'|'trash'|'plan'|'shop'|'settings'|'box'|'sync'|'auth', fn)` で変更を受け取り、`store.recipes.put(r)` `store.recipes.del(id)` `store.plan.batch(ops)` `store.shop.batch(ops)` `store.settings.save(s)` などで書く。画面はまず自分の状態を更新してから保存を待つ(オフラインで固まらない)
 - `ui.page({ id, title, build })` / `ui.sheet({ id, build })` が overlay を作って返す。`ui.open(ov, origin?)` `ui.close(ov)`。戻るジェスチャーと Esc は `ui` が面倒を見る。ページ内の段階(設定の各項目)は `ui.pushStep(ov, fn)` で履歴を積む

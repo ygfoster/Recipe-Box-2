@@ -16,6 +16,19 @@
   <link rel="stylesheet" href="css/fridge.css">
   <link rel="stylesheet" href="css/settings.css">
   <link rel="stylesheet" href="css/sharing.css">
+  <style>
+    /* 起動の知らせ(下の起動の見張りが出す)。CSS ファイルを読めなかったときにも見えるよう、ここに直接書く */
+    .boot-note { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 100; max-width: 480px; margin: 0 auto;
+      padding: 18px 18px 14px; border-radius: 22px; background: var(--surface, #fff); color: var(--ink, #1B1A18);
+      box-shadow: 0 8px 28px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.1); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+    .boot-note h2 { margin: 0 32px 4px 0; font-size: 17px; }
+    .boot-note p { margin: 0; color: var(--ink-2, #6B6761); font-size: 14px; }
+    .boot-note code { display: block; margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: var(--sunken, #EFECE5); font-size: 12px; word-break: break-all; white-space: pre-wrap; max-height: 5.5em; overflow: auto; }
+    .boot-note .boot-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .boot-note button { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: var(--fill, rgba(120,114,104,.12)); color: inherit; }
+    .boot-note button.primary { background: var(--action, #0066CC); color: #fff; }
+    .boot-note .boot-close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; font-size: 18px; line-height: 32px; }
+  </style>
 </head>
 <body>
   <!-- 起動画面(先頭に置いて、描画の前に出す・出さないを決める) -->
@@ -30,6 +43,99 @@
     try {
       if (!sessionStorage.getItem('rb2:intro') && !/share_/.test(location.search)) document.getElementById('intro').hidden = false;
     } catch (e) { /* 保存できない環境では出さない */ }
+
+    // 起動の見張り。本体(js/app.js)より先に動かす
+    // ・起動画面のタップはここで受け付ける(本体の初期化で失敗しても、起動画面から先へ進めるように)
+    // ・起動が終わる前(RB2_BOOT.ok() の前)にエラーが出たら、内容と「読み込み直す」ボタンを画面の下に出す
+    // ・20秒たっても起動が終わらないときも知らせる(起動が終われば自動で消える)
+    (function () {
+      var intro = document.getElementById('intro');
+      function dismissIntro() {
+        if (intro.hidden || intro.classList.contains('out')) return;
+        try { sessionStorage.setItem('rb2:intro', '1'); } catch (e) { /* 保存できなくても進む */ }
+        intro.classList.add('out');
+        setTimeout(function () { intro.hidden = true; }, 520);
+      }
+      intro.addEventListener('click', dismissIntro);
+      intro.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dismissIntro(); }
+      });
+      if (!intro.hidden) intro.focus({ preventScroll: true });
+
+      var done = false, note = null, kind = '', details = [];
+      // アプリ本体のキャッシュ(rb2- で始まるもの)と Service Worker を消して読み込み直す。レシピのデータ(IndexedDB・クラウド)には触らない
+      function refresh() {
+        var jobs = [];
+        if (window.caches) jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.filter(function (k) { return k.indexOf('rb2-') === 0; }).map(function (k) { return caches.delete(k); }));
+        }));
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.filter(function (r) { return r.scope.indexOf('/Recipe-Box-2/') >= 0 || location.hostname === 'localhost'; })
+            .map(function (r) { return r.unregister(); }));
+        }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+      }
+      function button(label, cls, fn) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        if (cls) b.className = cls;
+        b.addEventListener('click', fn);
+        return b;
+      }
+      function show(next, detail) {
+        if (done) return;
+        if (detail && details.indexOf(detail) < 0 && details.length < 5) details.push(detail);
+        if (note && kind === 'error') { note.querySelector('code').textContent = details.join('\n'); return; }
+        if (note) note.remove();
+        kind = next;
+        note = document.createElement('section');
+        note.className = 'boot-note';
+        note.setAttribute('role', 'alert');
+        var h = document.createElement('h2');
+        h.textContent = kind === 'error' ? 'うまく起動できませんでした' : '読み込みに時間がかかっています';
+        var p = document.createElement('p');
+        p.textContent = 'どちらのボタンを押しても、レシピは消えません。直らないときは、この画面のスクリーンショットを送ってください。';
+        var code = document.createElement('code');
+        code.textContent = details.join('\n');
+        code.hidden = !details.length;
+        var btns = document.createElement('div');
+        btns.className = 'boot-btns';
+        btns.append(
+          button('読み込み直す', 'primary', function () { location.reload(); }),
+          button('最新の版を読み込み直す', '', refresh)
+        );
+        note.append(h, p, code, btns, button('×', 'boot-close', function () { note.remove(); }));
+        note.querySelector('.boot-close').setAttribute('aria-label', '閉じる');
+        document.body.append(note);
+      }
+      // スクリプトの読み込み失敗(要素で起きるので捕捉段階で受ける)と、スクリプトのエラー。画像の読み込み失敗などは数えない
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window) {
+          if (t.tagName === 'SCRIPT') show('error', '読み込めないファイル: ' + String(t.src || '').split('/').slice(-2).join('/'));
+          return;
+        }
+        if (/ResizeObserver/.test(e.message || '')) return;
+        show('error', (e.message || 'エラー') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        show('error', String((r && (r.message || r.code)) || r));
+      });
+      var timer = setTimeout(function () { show('slow'); }, 20000);
+      window.RB2_BOOT = {
+        // 画面にレシピかログイン画面が出たら呼ぶ。遅れの知らせは消し、エラーの知らせは残す
+        ok: function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (note && kind === 'slow') note.remove();
+        },
+        // イベントの受け手で起きたエラー(lib/text.js の emitter が握りつぶす前に知らせる)
+        error: function (e, where) { show('error', (where ? '[' + where + '] ' : '') + String((e && e.message) || e)); },
+      };
+    })();
   </script>
 
   <!-- 上部バー:左にボックス名 ▾(共有の切り替え)、右に ≡(設定)。アプリ名は出さない -->
@@ -48,7 +154,19 @@
 
   <main>
     <!-- レシピ(ホーム):今日の献立 → 検索 → 絞り込み → カード。recipes.js / today.js が描く -->
-    <section class="view" id="view-recipes"><div id="today"></div></section>
+    <section class="view" id="view-recipes">
+      <!-- ログインせずに使っているときの注意(app.js が出し入れする) -->
+      <aside class="local-note" id="localNote" hidden>
+        <h2>この端末だけに保存されています</h2>
+        <p>スマホのデータが消えると、レシピも一緒に消えてしまいます。Google でログインすると、クラウドにも保存されて消えなくなります。</p>
+        <p class="gate-error" id="localNoteError" hidden></p>
+        <div class="local-note-btns">
+          <button class="btn primary small" id="localNoteSignIn" type="button">Google でログイン</button>
+          <button class="link" id="localNoteLater" type="button">あとで</button>
+        </div>
+      </aside>
+      <div id="today"></div>
+    </section>
     <!-- 献立:plan.js が描く -->
     <section class="view" id="view-plan" hidden></section>
     <!-- 買い物:shop.js が描く -->
