@@ -347,7 +347,7 @@ YouTube の埋め込みは `https://www.youtube.com/embed/{id}?autoplay=1&playsi
 
 ### 確認のしかた
 
-- `cd /Users/foooooster/Desktop/recipe-box-2 && python3 -m http.server 5174` → http://localhost:5174/ (5173 は v1)
+- `cd /Users/foooooster/Desktop/Projects/recipe-box-2 && python3 -m http.server 5174` → http://localhost:5174/ (5173 は v1)
 - 確認用ブラウザでは Service Worker を登録できず、コンソールに `An unknown error occurred when fetching the script.` が1つ出る(無視してよい)。それ以外のエラーが無いこと
 - Google ログインはできないので「ログインせずに使う」。クラウドは §1.5 の偽クラウドで(メモリ上の `users[uid]` と `invites` を持ち、`watch*` は登録時に全件を `added` で流し、`put/del/batch` は同じ `uid`・コレクションの購読者に `modified/removed` を流せば、ログイン → 移行 → ボックス名 → 招待 → 参加 → 切り替え → 外す/退出 → ログアウトまで通る。外された側は購読者の `onError({ code:'permission-denied' })` を呼べば再現できる)
 - Pixel 幅 412×915 とダークモードで、長い料理名・写真なし・0件でも崩れないこと

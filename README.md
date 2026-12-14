@@ -43,7 +43,7 @@ Firestore のセキュリティルールを [docs/SPEC.md §5.2](docs/SPEC.md) �
 ## ローカルで動かす
 
 ```bash
-cd ~/Desktop/recipe-box-2 && python3 -m http.server 5174
+cd ~/Desktop/Projects/recipe-box-2 && python3 -m http.server 5174
 ```
 
 http://localhost:5174/ を開く(初代は 5173)。

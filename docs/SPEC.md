@@ -4,7 +4,7 @@
 
 ## 0. これは何か
 
-レシピボックス(v1、`~/Desktop/recipe-box`)を、**別アプリとしてゼロから作り直す**もの。
+レシピボックス(v1、`~/Desktop/Projects/recipe-box`)を、**別アプリとしてゼロから作り直す**もの。
 
 - v1 と**同じ Firebase プロジェクト・同じ Google アカウント・同じデータ**を読み書きする。v1 で足したレシピは v2 にも出るし、逆も同じ。v1 側のコードは一切変えない
 - 目玉は2つ:**デザインの刷新**と、**家族・友だちとの共有**(招待制の「ボックス」)
@@ -353,8 +353,8 @@ recipe-box-2/
 
 1. `gh repo create ygfoster/Recipe-Box-2 --public` → push → GitHub Pages を main / root で有効化
 2. Firebase:§5.2 のルールを本人がコンソールに貼る(承認済みドメインは `ygfoster.github.io` で登録済みなのでそのまま)
-3. `ygfoster/ygfoster.github.io` の `.well-known/assetlinks.json` に `io.github.ygfoster.recipebox2` のエントリを追加(署名鍵は v1 と同じ `~/Desktop/recipe-box-android/android.keystore`、SHA-256 も同じ)
-4. `~/Desktop/recipe-box-2-android/` に Bubblewrap で TWA を生成(`startUrl /Recipe-Box-2/`、`minSdkVersion 24`)、署名して `RecipeBox2.apk` を GitHub Releases に置く
+3. `ygfoster/ygfoster.github.io` の `.well-known/assetlinks.json` に `io.github.ygfoster.recipebox2` のエントリを追加(署名鍵は v1 と同じ `~/Desktop/Projects/recipe-box-android/android.keystore`、SHA-256 も同じ)
+4. `~/Desktop/Projects/recipe-box-2-android/` に Bubblewrap で TWA を生成(`startUrl /Recipe-Box-2/`、`minSdkVersion 24`)、署名して `RecipeBox2.apk` を GitHub Releases に置く
 
 ## 9. 完成の定義
 
